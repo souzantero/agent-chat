@@ -274,7 +274,7 @@ export function Thread() {
                   damping: 30,
                 }}
               >
-                <LogoSVG width={32} height={32} />
+                <LogoSVG width={26} height={26} className="translate-y-0.5"/>
                 <span className="text-xl font-semibold tracking-tight">
                   Agent Chat
                 </span>
@@ -344,7 +344,7 @@ export function Thread() {
               <div className="sticky flex flex-col items-center gap-8 bottom-0 bg-white">
                 {!chatStarted && (
                   <div className="flex gap-1 items-center">
-                    <LogoSVG className="flex-shrink-0 h-8" />
+                    <LogoSVG className="flex-shrink-0 h-8 translate-y-0.5" width={32} height={32} />
                     <h1 className="text-2xl font-semibold tracking-tight">
                       Agent Chat
                     </h1>
