@@ -22,6 +22,8 @@ import { PasswordInput } from "@/components/ui/password-input";
 import { getApiKey } from "@/lib/api-key";
 import { useThreads } from "./Thread";
 import { toast } from "sonner";
+import { useAuth } from "./Auth";
+import { useLangGraphConfig } from "@/hooks/useLangGraphConfig";
 
 export type StateType = { messages: Message[]; ui?: UIMessage[] };
 
@@ -46,14 +48,21 @@ async function sleep(ms = 4000) {
 async function checkGraphStatus(
   apiUrl: string,
   apiKey: string | null,
+  bearerToken?: string,
 ): Promise<boolean> {
   try {
+    const headers: Record<string, string> = {};
+
+    if (apiKey) {
+      headers["X-Api-Key"] = apiKey;
+    }
+
+    if (bearerToken) {
+      headers["Authorization"] = `Bearer ${bearerToken}`;
+    }
+
     const res = await fetch(`${apiUrl}/info`, {
-      ...(apiKey && {
-        headers: {
-          "X-Api-Key": apiKey,
-        },
-      }),
+      headers: Object.keys(headers).length > 0 ? headers : undefined,
     });
 
     return res.ok;
@@ -76,11 +85,21 @@ const StreamSession = ({
 }) => {
   const [threadId, setThreadId] = useQueryState("threadId");
   const { getThreads, setThreads } = useThreads();
+  const { session } = useAuth();
+
+  // Get the Supabase access token
+  const bearerToken = session?.access_token;
+
   const streamValue = useTypedStream({
     apiUrl,
     apiKey: apiKey ?? undefined,
     assistantId,
     threadId: threadId ?? null,
+    ...(bearerToken && {
+      defaultHeaders: {
+        Authorization: `Bearer ${bearerToken}`,
+      },
+    }),
     onCustomEvent: (event, options) => {
       options.mutate((prev) => {
         const ui = uiMessageReducer(prev.ui ?? [], event);
@@ -96,7 +115,7 @@ const StreamSession = ({
   });
 
   useEffect(() => {
-    checkGraphStatus(apiUrl, apiKey).then((ok) => {
+    checkGraphStatus(apiUrl, apiKey, bearerToken).then((ok) => {
       if (!ok) {
         toast.error("Failed to connect to LangGraph server", {
           description: () => (
@@ -111,7 +130,7 @@ const StreamSession = ({
         });
       }
     });
-  }, [apiKey, apiUrl]);
+  }, [apiKey, apiUrl, bearerToken]);
 
   return (
     <StreamContext.Provider value={streamValue}>
@@ -127,20 +146,14 @@ const DEFAULT_ASSISTANT_ID = "agent";
 export const StreamProvider: React.FC<{ children: ReactNode }> = ({
   children,
 }) => {
-  // Get environment variables
-  const envApiUrl: string | undefined = process.env.NEXT_PUBLIC_API_URL;
-  const envAssistantId: string | undefined =
-    process.env.NEXT_PUBLIC_ASSISTANT_ID;
+  // Use shared hook for config
+  const { apiUrl, assistantId, finalApiUrl, finalAssistantId } = useLangGraphConfig();
+  const [, setApiUrl] = useQueryState("apiUrl");
+  const [, setAssistantId] = useQueryState("assistantId");
+
+  // Get environment variables for API key
   const envApiKey: string | undefined =
     process.env.NEXT_PUBLIC_LANGSMITH_API_KEY;
-
-  // Use URL params with env var fallbacks
-  const [apiUrl, setApiUrl] = useQueryState("apiUrl", {
-    defaultValue: envApiUrl || "",
-  });
-  const [assistantId, setAssistantId] = useQueryState("assistantId", {
-    defaultValue: envAssistantId || "",
-  });
 
   // For API key, use localStorage with env var fallback
   const [apiKey, _setApiKey] = useState(() => {
@@ -152,10 +165,6 @@ export const StreamProvider: React.FC<{ children: ReactNode }> = ({
     window.localStorage.setItem("lg:chat:apiKey", key);
     _setApiKey(key);
   };
-
-  // Determine final values to use, prioritizing URL params then env vars
-  const finalApiUrl = apiUrl || envApiUrl;
-  const finalAssistantId = assistantId || envAssistantId;
 
   // If we're missing any required values, show the form
   if (!finalApiUrl || !finalAssistantId) {
@@ -257,7 +266,7 @@ export const StreamProvider: React.FC<{ children: ReactNode }> = ({
   }
 
   return (
-    <StreamSession apiKey={apiKey} apiUrl={apiUrl} assistantId={assistantId}>
+    <StreamSession apiKey={apiKey} apiUrl={finalApiUrl} assistantId={finalAssistantId}>
       {children}
     </StreamSession>
   );

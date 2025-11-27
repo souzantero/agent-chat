@@ -20,6 +20,7 @@ import {
   PanelRightOpen,
   PanelRightClose,
   SquarePen,
+  LogOut,
 } from "lucide-react";
 import { useQueryState, parseAsBoolean } from "nuqs";
 import { StickToBottom, useStickToBottomContext } from "use-stick-to-bottom";
@@ -34,6 +35,8 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from "../ui/tooltip";
+import { useAuth } from "@/providers/Auth";
+import { useRouter } from "next/navigation";
 
 function StickyToBottomContent(props: {
   content: ReactNode;
@@ -90,6 +93,14 @@ export function Thread() {
   const stream = useStreamContext();
   const messages = stream.messages;
   const isLoading = stream.isLoading;
+
+  const { signOut } = useAuth();
+  const router = useRouter();
+
+  const handleLogout = async () => {
+    await signOut();
+    router.push("/sign-in");
+  };
 
   const lastError = useRef<string | undefined>(undefined);
 
@@ -226,7 +237,7 @@ export function Thread() {
         }
       >
         {!chatStarted && (
-          <div className="absolute top-0 left-0 w-full flex items-center justify-between gap-3 p-2 pl-4 z-10">
+          <div className="absolute top-0 left-0 w-full flex items-center justify-between gap-3 p-2 pl-4 pr-2 z-10">
             <div>
               {(!chatHistoryOpen || !isLargeScreen) && (
                 <Button
@@ -241,6 +252,15 @@ export function Thread() {
                   )}
                 </Button>
               )}
+            </div>
+            <div>
+              <Button
+                className="hover:bg-gray-100"
+                variant="ghost"
+                onClick={handleLogout}
+              >
+                <LogOut className="size-5" />
+              </Button>
             </div>
           </div>
         )}
@@ -281,7 +301,7 @@ export function Thread() {
               </motion.button>
             </div>
 
-            <div className="flex items-center gap-4">
+            <div className="flex items-center gap-2">
               <TooltipIconButton
                 size="lg"
                 className="p-4"
@@ -290,6 +310,15 @@ export function Thread() {
                 onClick={() => setThreadId(null)}
               >
                 <SquarePen className="size-5" />
+              </TooltipIconButton>
+              <TooltipIconButton
+                size="lg"
+                className="p-4"
+                tooltip="Sign out"
+                variant="ghost"
+                onClick={handleLogout}
+              >
+                <LogOut className="size-5" />
               </TooltipIconButton>
             </div>
 
@@ -397,7 +426,7 @@ export function Thread() {
                       {stream.isLoading ? (
                         <Button key="stop" onClick={() => stream.stop()}>
                           <LoaderCircle className="w-4 h-4 animate-spin" />
-                          Cancelar
+                          Cancel
                         </Button>
                       ) : (
                         <Button
